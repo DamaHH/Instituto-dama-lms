@@ -1,18 +1,14 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Outlet } from 'react-router-dom';
-import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import './Layout.css';
 
 const Layout = () => {
-  const [mobileOpen, setMobileOpen] = useState(false);
-
   return (
     <div className="layout-container">
-      <Sidebar mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} />
+      <Topbar />
       <div className="main-content">
-        <Topbar toggleSidebar={() => setMobileOpen(!mobileOpen)} />
-        <main className="page-container animate-fade-in" onClick={() => setMobileOpen(false)}>
+        <main className="page-container animate-fade-in">
           <Outlet />
         </main>
       </div>

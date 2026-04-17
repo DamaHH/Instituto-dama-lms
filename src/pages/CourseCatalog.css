@@ -134,3 +134,67 @@
   font-size: 1.1rem;
   grid-column: 1 / -1;
 }
+
+/* Formal Data Table Design (Replaces Card Grids) */
+.formal-table-container {
+  width: 100%;
+  overflow-x: auto;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.formal-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.formal-table th {
+  background-color: var(--bg-surface-hover);
+  color: var(--text-secondary);
+  font-weight: 700;
+  padding: 1rem 1.5rem;
+  border-bottom: 2px solid var(--border-color);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.formal-table td {
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-primary);
+  vertical-align: middle;
+}
+
+.formal-table tbody tr {
+  transition: all 0.2s ease;
+}
+
+.formal-table tbody tr:hover {
+  background-color: rgba(126, 34, 206, 0.02);
+}
+
+.formal-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.formal-table .actions-cell {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.formal-badge {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border-radius: 99px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background-color: var(--primary-light);
+  color: var(--primary);
+  white-space: nowrap;
+}

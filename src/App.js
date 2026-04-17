@@ -60,7 +60,20 @@ function App() {
           return;
         }
         setProfile(userData);
-        setRole(userData.roles?.nombre === 'Administrador' ? 'Admin' : userData.roles?.nombre);
+        
+        let roleName = 'Estudiante';
+        if (userData.roles) {
+          roleName = userData.roles.nombre || userData.roles.descripcion || userData.id_rol;
+        } else if (userData.id_rol) {
+          roleName = userData.id_rol;
+        }
+        
+        // Normalización
+        if (roleName?.toLowerCase().includes('admin')) roleName = 'Admin';
+        if (roleName?.toLowerCase().includes('docente')) roleName = 'Docente';
+        if (roleName?.toLowerCase().includes('estudiante')) roleName = 'Estudiante';
+        
+        setRole(roleName);
       }
     } catch (err) {
       console.error(err);

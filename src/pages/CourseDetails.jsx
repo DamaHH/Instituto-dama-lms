@@ -55,8 +55,9 @@ const CourseDetails = () => {
     const { data: tsks } = await supabase.from('tareas').select('*, modulos!inner(id_curso)').eq('modulos.id_curso', id);
     setTasks(tsks || []);
 
-    // Inscripciones (Alumnos inscritos) -> solo necesario para Docente/Admin, pero no hace daño
-    const { data: enrs } = await supabase.from('inscripciones').select('*, usuarios(nombre, correo)').eq('id_curso', id);
+    // Inscripciones (Alumnos inscritos)
+    const { data: enrs, error: enrErr } = await supabase.from('inscripciones').select('*, usuarios(*)').eq('id_curso', id);
+    if (enrErr) console.error("Error inscripciones: ", enrErr);
     setEnrollments(enrs || []);
 
     if (profile?.id_usuario && role === 'Estudiante') {
@@ -64,15 +65,15 @@ const CourseDetails = () => {
       setMySubmissions(mySubs || []);
     }
 
-    // Foro asociado al curso
-    const { data: foroData } = await supabase.from('foros').select('*').eq('id_curso', id).single();
-    if (foroData) {
-      setForumId(foroData.id_foro);
-      fetchMessages(foroData.id_foro);
+    // Foro asociado al curso (se evita .single() porque si hay duplicados previos explota y crea loops)
+    const { data: forosArr } = await supabase.from('foros').select('*').eq('id_curso', id);
+    if (forosArr && forosArr.length > 0) {
+      setForumId(forosArr[0].id_foro);
+      fetchMessages(forosArr[0].id_foro);
     } else {
       // Create forum if not exists for ANY first visitor
-      const { data: newForo } = await supabase.from('foros').insert([{ titulo: 'Foro Principal', id_curso: id }]).select().single();
-      if(newForo) setForumId(newForo.id_foro);
+      const { data: newForo } = await supabase.from('foros').insert([{ titulo: 'Foro Central del Curso', id_curso: id }]).select();
+      if(newForo && newForo.length > 0) setForumId(newForo[0].id_foro);
     }
   };
 
@@ -146,29 +147,48 @@ const CourseDetails = () => {
   };
 
   const handleFileUpload = async (taskId) => {
-    if (!fileToUpload) return alert("Selecciona un archivo PDF");
+    if (!fileToUpload) return alert("Selecciona un archivo PDF, ZIP o Video primero.");
     setUploading(true);
 
-    const fileName = `${profile.id_usuario}-${taskId}-${Date.now()}.pdf`;
-    const { error: uploadError } = await supabase.storage.from('entregas_archivos').upload(fileName, fileToUpload);
+    const ext = fileToUpload.name.split('.').pop();
+    const fileName = `${profile.id_usuario}-${taskId}-${Date.now()}.${ext}`;
+    
+    try {
+      const { error: uploadError } = await supabase.storage.from('entregas_archivos').upload(fileName, fileToUpload);
 
-    if (uploadError) {
-      alert("Error subiendo el archivo: " + uploadError.message);
-      setUploading(false); return;
+      if (uploadError) {
+        alert("Error de Servidor: No se pudo subir el archivo. (Posible Causa: No has creado el bucket 'entregas_archivos' en tu nuevo proyecto de Supabase, o sus permisos no son públicos). Intenta usar un enlace temporalmente: " + uploadError.message);
+        setUploading(false); return;
+      }
+
+      const { data: publicData } = supabase.storage.from('entregas_archivos').getPublicUrl(fileName);
+      
+      await supabase.from('entregas').insert([{
+        id_tarea: taskId,
+        id_usuario: profile.id_usuario,
+        contenido: publicData.publicUrl
+      }]);
+
+      alert("¡Entrega enviada exitosamente!");
+      setFileToUpload(null);
+      fetchCourseData();
+    } catch(e) {
+      alert("Error crítico: " + e.message);
     }
-
-    const { data: publicData } = supabase.storage.from('entregas_archivos').getPublicUrl(fileName);
+    setUploading(false);
+  };
+  
+  const handleLinkUpload = async (taskId) => {
+    const link = prompt("Si prefieres no usar un archivo directo o tu archivo pesa mucho (como un Video/Zip grande), pega aquí un enlace de Google Drive, OneDrive o YouTube:");
+    if (!link) return;
     
     await supabase.from('entregas').insert([{
-      id_tarea: taskId,
-      id_usuario: profile.id_usuario,
-      contenido: publicData.publicUrl
+        id_tarea: taskId,
+        id_usuario: profile.id_usuario,
+        contenido: link
     }]);
-
-    alert("¡Entrega enviada exitosamente!");
-    setFileToUpload(null);
-    setUploading(false);
-    fetchCourseData(); // reload mySubmissions
+    alert("¡Enlace de entrega enviado exitosamente!");
+    fetchCourseData();
   };
 
   const handleDeleteEntrega = async (idEntrega) => {
@@ -180,8 +200,48 @@ const CourseDetails = () => {
 
   const fetchTaskSubmissions = async (taskId) => {
     setViewingTask(taskId);
-    const { data } = await supabase.from('entregas').select('*, usuarios(nombre, correo), calificaciones(*)').eq('id_tarea', taskId);
+    const { data } = await supabase.from('entregas').select('*, usuarios(*), calificaciones(*)').eq('id_tarea', taskId);
     setSubmissions(data || []);
+  };
+
+  const [materialUpload, setMaterialUpload] = useState({ file: null, moduloId: '', title: '' });
+  
+  const handleAddMaterial = async (e) => {
+     e.preventDefault();
+     if (!materialUpload.file || !materialUpload.moduloId) return alert("Selecciona un archivo y un módulo.");
+     setUploading(true);
+     
+     const ext = materialUpload.file.name.split('.').pop();
+     const fileName = `${Date.now()}-${materialUpload.file.name.replace(/[^a-zA-Z0-9.\-_]/g, '')}`;
+     
+     try {
+       const { error: uploadError } = await supabase.storage.from('material_apoyo').upload(fileName, materialUpload.file);
+       if (uploadError) {
+         alert("¡ADVERTENCIA CRÍTICA!\nNo se pudo subir a Supabase. ¿Ya creaste el Bucket 'material_apoyo' y lo hiciste PÚBLICO? Detalle: " + uploadError.message);
+         setUploading(false); return;
+       }
+       
+       const { data: publicData } = supabase.storage.from('material_apoyo').getPublicUrl(fileName);
+       
+       const { error: dbError } = await supabase.from('materiales').insert([{
+         id_modulo: materialUpload.moduloId,
+         titulo: materialUpload.title || materialUpload.file.name,
+         tipo_archivo: materialUpload.file.type || ext,
+         url_archivo: publicData.publicUrl,
+         contenido: publicData.publicUrl
+       }]);
+       
+       if (dbError) {
+         alert("¡ADVERTENCIA! El archivo subió al bucket, pero la base de datos rechazó el registro. ¿Acaso no has creado la tabla 'materiales' en Supabase? Detalle: " + dbError.message);
+       } else {
+         alert("Material de apoyo subido éxitosamente.");
+         setMaterialUpload({ file: null, moduloId: '', title: '' });
+         fetchCourseData();
+       }
+     } catch (err) {
+       alert("Error de sistema: " + err.message);
+     }
+     setUploading(false);
   };
 
   const handleGradeTask = async (e) => {
@@ -204,7 +264,7 @@ const CourseDetails = () => {
     
     await supabase.from('notificaciones').insert([{
       id_usuario: sub.id_usuario,
-      mensaje: `Tu entrega de tarea en ${course.nombre} ha sido calificada: ${modals.grade.grade}/100.`
+      mensaje: `Tu entrega de tarea en ${course.nombre} ha sido calificada: ${modals.grade.grade}/10.`
     }]);
     
     setModals({...modals, grade: { open: false, submission: null, grade: '', feedback: '' }});
@@ -297,6 +357,7 @@ const CourseDetails = () => {
         
         <div style={{display: 'flex', gap: '1rem', marginTop: '1rem', flexWrap: 'wrap'}}>
           <button className={`btn ${activeTab === 'modulos' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setActiveTab('modulos')}>Unidades y Evaluación</button>
+          <button className={`btn ${activeTab === 'materiales' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setActiveTab('materiales')}>Materiales de Apoyo</button>
           <button className={`btn ${activeTab === 'foro' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setActiveTab('foro')}>Foro de Discusión</button>
           {(role === 'Docente' || role === 'Admin') && <button className={`btn ${activeTab === 'alumnos' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setActiveTab('alumnos')}>Alumnos Inscritos</button>}
           {role === 'Estudiante' && (
@@ -318,7 +379,7 @@ const CourseDetails = () => {
             {modules.length === 0 ? <p>No hay módulos disponibles en este curso.</p> : modules.map(mod => (
               <div key={mod.id_modulo} style={{border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', padding: '1.5rem', marginBottom: '1rem', background: 'var(--bg-surface)'}}>
                 <h3>{mod.orden}. {mod.titulo}</h3>
-                <p style={{color: 'var(--text-secondary)'}}>{mod.descripcion}</p>
+                <p style={{color: 'var(--text-secondary)'}} dangerouslySetInnerHTML={{__html: mod.descripcion}}></p>
                 <div style={{marginTop: '1rem'}}>
                   
                   {/* Tareas asociadas a este módulo */}
@@ -362,11 +423,17 @@ const CourseDetails = () => {
                                 <p style={{color: 'var(--danger)', fontWeight: 'bold', margin:0}}>La fecha de entrega ha vencido. Ya no es posible subir trabajos.</p>
                               ) : (
                                 <>
-                                  <h4>Sube tu entrega (PDF)</h4>
-                                  <input type="file" accept="application/pdf" onChange={e => setFileToUpload(e.target.files[0])} style={{marginTop: '0.5rem', marginBottom: '1rem'}} />
-                                  <button className="btn btn-primary" onClick={() => handleFileUpload(task.id_tarea)} disabled={uploading}>
-                                    <UploadCloud size={18} /> {uploading ? 'Subiendo archivo...' : 'Enviar Tarea'}
-                                  </button>
+                                  <h4 style={{marginBottom: '0.5rem'}}>Sube tu entrega (Sin límites: PDF, ZIP, Video, Imágenes)</h4>
+                                  <input type="file" onChange={e => setFileToUpload(e.target.files[0])} style={{marginBottom: '1rem'}} />
+                                  
+                                  <div style={{display: 'flex', gap: '0.5rem'}}>
+                                    <button className="btn btn-primary" onClick={() => handleFileUpload(task.id_tarea)} disabled={uploading} style={{flex: 1}}>
+                                      <UploadCloud size={18} /> {uploading ? 'Subiendo...' : 'Subir Archivo'}
+                                    </button>
+                                    <button className="btn btn-outline" onClick={() => handleLinkUpload(task.id_tarea)} title="Si prefieres, puedes enviar un enlace compartido de Drive">
+                                      Pegar Enlace
+                                    </button>
+                                  </div>
                                 </>
                               )
                             )}
@@ -381,9 +448,11 @@ const CourseDetails = () => {
                   })}
 
                   {(role === 'Docente' || role === 'Admin') && (
-                    <button className="btn btn-primary" style={{marginTop: '1rem'}} onClick={() => setModals({...modals, task:{open:true, id_modulo: mod.id_modulo, title:'', inst:'', deadline:''}})}>
-                      <Target size={16}/> Asignar Tarea a Módulo
-                    </button>
+                    <div style={{marginTop: '1rem'}}>
+                      <button className="btn btn-primary" onClick={() => setModals({...modals, task:{open:true, id_modulo: mod.id_modulo, title:'', inst:'', deadline:''}})}>
+                        <Target size={16} /> Asignar Tarea a este Módulo
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -401,7 +470,7 @@ const CourseDetails = () => {
                     <div>
                       <strong>{sub.usuarios?.nombre}</strong> <br/>
                       <small>{new Date(sub.fecha_entrega).toLocaleString()}</small> <br/>
-                      <a href={sub.contenido} target="_blank" rel="noreferrer" style={{color: 'var(--primary)', textDecoration: 'underline'}}>Ver Archivo PDF</a>
+                      <a href={sub.contenido} target="_blank" rel="noreferrer" style={{color: 'var(--primary)', textDecoration: 'underline'}}>Abrir Archivo</a>
                     </div>
                     {sub.calificaciones && sub.calificaciones.length > 0 ? (
                       <div style={{textAlign: 'right'}}>
@@ -415,6 +484,56 @@ const CourseDetails = () => {
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {/* TAB MATERIALES */}
+        {activeTab === 'materiales' && (
+          <div>
+            <h2 style={{marginBottom: '1.5rem'}}>Biblioteca de Materiales de Apoyo</h2>
+            
+            {(role === 'Docente' || role === 'Admin') && (
+              <div style={{background: 'var(--bg-surface)', padding: '1.5rem', borderRadius: 'var(--radius-md)', marginBottom: '2rem', border: '1px solid var(--primary-light)'}}>
+                <h3 style={{marginTop: 0}}>Subir Nuevo Material</h3>
+                {modules.length === 0 ? <p style={{color: 'var(--danger)'}}>Primero debes crear un Módulo para asignarle material.</p> : (
+                  <form onSubmit={handleAddMaterial} style={{display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1rem'}}>
+                    <div style={{display: 'flex', gap: '1rem'}}>
+                      <select required value={materialUpload.moduloId} onChange={e => setMaterialUpload({...materialUpload, moduloId: e.target.value})} style={{flex: 1}}>
+                        <option value="">Seleccionar Módulo / Unidad</option>
+                        {modules.map(m => <option key={m.id_modulo} value={m.id_modulo}>{m.titulo}</option>)}
+                      </select>
+                      <input type="text" placeholder="Título (Opcional)" value={materialUpload.title} onChange={e => setMaterialUpload({...materialUpload, title: e.target.value})} style={{flex: 1}} />
+                    </div>
+                    <input required type="file" onChange={e => setMaterialUpload({...materialUpload, file: e.target.files[0]})} style={{padding: '0.5rem', background: 'var(--bg-color)', border: '1px dashed var(--border-color)'}} />
+                    <button type="submit" className="btn btn-primary" disabled={uploading}>
+                      <FolderOpen size={18} /> {uploading ? 'Subiendo...' : 'Subir Archivo de Apoyo'}
+                    </button>
+                    <small style={{color: 'var(--text-secondary)'}}>Formatos permitidos: PDF, Word, PowerPoint, ZIP, JPG, MP4. (Requiere bucket 'material_apoyo' en Supabase).</small>
+                  </form>
+                )}
+              </div>
+            )}
+
+            <div className="courses-grid">
+              {modules.map(mod => {
+                 if (!mod.materiales || mod.materiales.length === 0) return null;
+                 return (
+                   <div key={`mat-${mod.id_modulo}`} className="glass" style={{padding: '1.5rem'}}>
+                     <h3 style={{color: 'var(--primary)', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem', marginBottom: '1rem'}}>{mod.titulo}</h3>
+                     {mod.materiales.map(mat => (
+                       <a key={mat.id_material} href={mat.url_archivo} target="_blank" rel="noreferrer" style={{display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.5rem', background: 'var(--bg-color)', borderRadius: 'var(--radius-sm)', marginBottom: '0.5rem'}}>
+                         <FolderOpen size={16} />
+                         <span>{mat.titulo}</span>
+                         <span style={{marginLeft: 'auto', fontSize: '0.75rem', color: 'var(--text-secondary)'}}>{mat.tipo_archivo}</span>
+                       </a>
+                     ))}
+                   </div>
+                 );
+              })}
+              {modules.every(m => !m.materiales || m.materiales.length === 0) && (
+                <p>No hay recursos disponibles en la biblioteca.</p>
+              )}
+            </div>
           </div>
         )}
 
@@ -472,7 +591,7 @@ const CourseDetails = () => {
                   <img src={`https://api.dicebear.com/7.x/initials/svg?seed=${enr.usuarios?.nombre || 'U'}`} alt="Av" style={{width: 40, height: 40, borderRadius: 20}}/>
                   <div>
                     <strong>{enr.usuarios?.nombre}</strong>
-                    <p style={{margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)'}}>{enr.usuarios?.correo}</p>
+                    <p style={{margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)'}}>{enr.usuarios?.email || enr.usuarios?.correo}</p>
                     <small>Inscrito el: {new Date(enr.fecha_inscripcion).toLocaleDateString()}</small>
                   </div>
                 </div>

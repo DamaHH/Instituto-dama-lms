@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import useAuthStore from '../store/useAuthStore';
 import { supabase } from '../lib/supabase';
-import { Quote, BookOpen, Clock, Award } from 'lucide-react';
+import { Quote, Library, Timer, Trophy } from 'lucide-react';
 import './Dashboard.css';
 
 const INSPIRATIONAL_QUOTES = [
@@ -87,24 +87,16 @@ const Dashboard = () => {
     <div className="dashboard">
       <div className="welcome-banner glass animate-fade-in">
         <div className="welcome-content">
-          <h1>Bienvenido {profile?.nombre}!</h1>
-          <p>Sistema Escolar React - Eres: <strong>{role}</strong></p>
+          <h1>Bienvenid@ {profile?.nombre}!</h1>
+          <p>Instituto Dama - Eres: <strong>{role}</strong></p>
         </div>
         <img src={`https://api.dicebear.com/7.x/initials/svg?seed=${profile?.nombre || 'U'}&backgroundColor=e0e7ff`} alt="Avatar" className="user-avatar-large" />
       </div>
 
-      <div className="quote-card glass animate-fade-in" style={{animationDelay: '0.1s'}}>
-        <Quote className="quote-icon" size={24} />
-        <div className="quote-text">
-          <p>"{quote.text}"</p>
-          <small>- {quote.author}</small>
-        </div>
-      </div>
-
-      <div className="stats-grid animate-fade-in" style={{animationDelay: '0.2s'}}>
-        <div className="stat-card glass">
+      <div className="stats-grid animate-fade-in" style={{animationDelay: '0.1s'}}>
+        <div className="stat-card glass-panel">
           <div className="stat-icon-wrapper blue">
-            <BookOpen size={24} />
+            <Library size={28} />
           </div>
           <div className="stat-info">
             <h3>{stats.courses}</h3>
@@ -112,9 +104,9 @@ const Dashboard = () => {
           </div>
         </div>
         
-        <div className="stat-card glass">
+        <div className="stat-card glass-panel">
           <div className="stat-icon-wrapper orange">
-            <Clock size={24} />
+            <Timer size={28} />
           </div>
           <div className="stat-info">
             <h3>{stats.pending}</h3>
@@ -123,16 +115,24 @@ const Dashboard = () => {
         </div>
 
         {role === 'Estudiante' && (
-          <div className="stat-card glass">
+          <div className="stat-card glass-panel">
             <div className="stat-icon-wrapper green">
-              <Award size={24} />
+              <Trophy size={28} />
             </div>
             <div className="stat-info">
-              <h3>{stats.avg || 0} <small>/ 10</small></h3>
+              <h3>{stats.avg || 0} <small style={{fontSize:'0.5em', opacity: 0.7}}>/ 10</small></h3>
               <p>{stats.isOfficial ? 'Promedio Final Semestral' : 'Promedio Visual de Tareas'}</p>
             </div>
           </div>
         )}
+      </div>
+
+      <div className="quote-card glass animate-fade-in" style={{animationDelay: '0.2s'}}>
+        <Quote className="quote-icon" size={24} />
+        <div className="quote-text">
+          <p>"{quote.text}"</p>
+          <small>- {quote.author}</small>
+        </div>
       </div>
     </div>
   );

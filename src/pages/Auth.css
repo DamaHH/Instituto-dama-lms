@@ -1,20 +1,79 @@
 .auth-container {
   display: flex;
-  align-items: center;
-  justify-content: center;
   min-height: 100vh;
   width: 100%;
-  background: radial-gradient(circle at top right, var(--primary-light), var(--bg-color));
-  padding: 1rem;
+}
+
+.auth-split-left {
+  flex: 1.2;
+  background: var(--primary);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 4rem 10%;
+  color: white;
+  position: relative;
+  overflow: hidden;
+}
+
+.auth-split-left h1 {
+  font-size: clamp(2.5rem, 5vw, 4rem);
+  font-weight: 900;
+  margin-bottom: 1rem;
+  color: white;
+  z-index: 2;
+  line-height: 1.1;
+}
+
+.auth-split-left p {
+  font-size: 1.2rem;
+  max-width: 80%;
+  opacity: 0.9;
+  z-index: 2;
+}
+
+.auth-split-left .decorative-circle {
+  position: absolute;
+  width: 800px;
+  height: 800px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.05);
+  top: -200px;
+  right: -200px;
+  z-index: 1;
+}
+
+[data-theme='dark'] .auth-split-left .decorative-circle {
+  background: rgba(216, 180, 254, 0.05);
+  box-shadow: 0 0 150px var(--primary);
+}
+
+.auth-split-right {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-surface);
+  padding: 2rem;
 }
 
 .auth-glass-box {
   width: 100%;
   max-width: 440px;
-  padding: 2.5rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
+}
+
+@media (max-width: 900px) {
+  .auth-split-left {
+    display: none;
+  }
 }
 
 .auth-header {

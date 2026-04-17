@@ -3,21 +3,43 @@ import { supabase } from '../lib/supabase';
 import { Mail, Lock, User, UserCheck, ShieldAlert, Key } from 'lucide-react';
 import './Auth.css';
 
-const ROLES = {
-  admin: 'd8a6c97e-aa0f-4bf2-b2df-80466422dd33',
-  docente: '75705286-db0f-41e3-acb7-a88e810ec5ce',
-  estudiante: '04d269d5-7339-4661-b9ee-5b725c3f05f2'
-};
+// We will fetch roles dynamically from the database to ensure we get the correct cloned keys.
 
 const Auth = () => {
   const [view, setView] = useState('login'); // login, signup, reset
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [role, setRole] = useState(ROLES.estudiante);
+  const [role, setRole] = useState('');
+  const [availableRoles, setAvailableRoles] = useState([]);
   
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState({ text: '', type: '' });
+
+  React.useEffect(() => {
+    const fetchRoles = async () => {
+      const { data } = await supabase.from('roles').select('*');
+      if (data && data.length > 0) {
+        setAvailableRoles(data);
+        // Default to a student role if available
+        const defaultRole = data.find(r => r.descripcion?.toLowerCase().includes('estudiante') || r.nombre?.toLowerCase().includes('estudiante') || r.id_rol?.toLowerCase() === 'estudiante');
+        if (defaultRole) {
+          setRole(defaultRole.id_rol);
+        } else {
+          setRole(data[0].id_rol);
+        }
+      } else {
+        // Fallback robusto en caso de que aún no existan
+        setAvailableRoles([
+          { id_rol: 'Estudiante', descripcion: 'Estudiante inscrito', nombre: 'Estudiante' },
+          { id_rol: 'Docente', descripcion: 'Docente titular', nombre: 'Docente' },
+          { id_rol: 'Admin', descripcion: 'Administrador del sistema', nombre: 'Administrador' }
+        ]);
+        setRole('Estudiante');
+      }
+    };
+    fetchRoles();
+  }, []);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -40,13 +62,15 @@ const Auth = () => {
     setLoading(true);
     setMessage({ text: '', type: '' });
 
-    const { error } = await supabase.auth.signUp({
+    const { data: authData, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
         data: {
           nombre: name,
-          id_rol: role
+          full_name: name,
+          id_rol: role,
+          rol: role
         }
       }
     });
@@ -54,6 +78,19 @@ const Auth = () => {
     if (error) {
       setMessage({ text: error.message, type: 'error' });
     } else {
+      // OVERRIDE FORZOSO FRENTE A BUGS DEL TRIGGER CLONADO DE SUPABASE
+      // Si RLS está off o permisivo, forzamos la actualización de lo que el trigger se comió.
+      if (authData?.user) {
+         try {
+           await supabase.from('usuarios').update({ 
+             nombre: name, 
+             id_rol: role 
+           }).eq('id_usuario', authData.user.id);
+         } catch(e) {
+           console.log("Aviso de db: ", e);
+         }
+      }
+
       setMessage({ 
         text: '¡Registro exitoso! Por favor, verifica tu correo electrónico para poder iniciar sesión.', 
         type: 'success' 
@@ -103,11 +140,18 @@ const Auth = () => {
 
   return (
     <div className="auth-container">
-      <div className="auth-glass-box glass">
-        <div className="auth-header">
-          <h2>Sistema Escolar React</h2>
-          <p>{view === 'login' ? 'Bienvenido de vuelta' : view === 'signup' ? 'Crea una nueva cuenta' : 'Recuperar contraseña'}</p>
-        </div>
+      <div className="auth-split-left">
+        <div className="decorative-circle"></div>
+        <h1>Instituto Dama</h1>
+        <p>Potenciando la educación moderna. Ingresa para descubrir tu entorno virtual de aprendizaje de próxima generación.</p>
+      </div>
+      
+      <div className="auth-split-right">
+        <div className="auth-glass-box">
+          <div className="auth-header">
+            <h2>{view === 'login' ? 'Bienvenido de nuevo' : view === 'signup' ? 'Crea una cuenta' : 'Recuperar acceso'}</h2>
+            <p>{view === 'login' ? 'Ingresa tus credenciales para continuar.' : view === 'signup' ? 'Regístrate en la plataforma.' : 'Te enviaremos un enlace mágico.'}</p>
+          </div>
 
         {message.text && (
           <div className={`auth-message ${message.type}`}>
@@ -163,9 +207,11 @@ const Auth = () => {
             <div className="input-group select-group">
               <Key className="input-icon" size={18} />
               <select value={role} onChange={e => setRole(e.target.value)} required>
-                <option value={ROLES.estudiante}>Soy Estudiante</option>
-                <option value={ROLES.docente}>Soy Docente</option>
-                <option value={ROLES.admin}>Soy Administrador</option>
+                {availableRoles.map(r => (
+                  <option key={r.id_rol} value={r.id_rol}>
+                    {r.descripcion || r.nombre || r.id_rol}
+                  </option>
+                ))}
               </select>
             </div>
             <button type="submit" className="btn btn-primary auth-submit" disabled={loading}>
@@ -202,6 +248,7 @@ const Auth = () => {
             </div>
           </form>
         )}
+        </div>
       </div>
     </div>
   );

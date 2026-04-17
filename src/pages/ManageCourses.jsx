@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import useAuthStore from '../store/useAuthStore';
-import { BookOpen, Plus, Edit, Trash2, X, Settings } from 'lucide-react';
+import { FolderGit2, Plus, Edit, Trash2, X, Settings } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import './CourseCatalog.css';
 
@@ -25,7 +25,22 @@ const ManageCourses = () => {
 
   const fetchCategories = async () => {
     const { data } = await supabase.from('categorias').select('*');
-    if (data) setCategories(data);
+    if (data && data.length > 0) {
+      // Filtrar duplicados por nombre
+      const uniqueCats = Array.from(new Map(data.map(item => [item.nombre, item])).values());
+      setCategories(uniqueCats);
+    } else {
+      // Inyección automática de grupos si la tabla está vacía
+      const grupos = ['15101', '15201', '15301', '15401', '15501', '15601'];
+      for (const g of grupos) {
+        await supabase.from('categorias').insert({ nombre: g });
+      }
+      const { data: newData } = await supabase.from('categorias').select('*');
+      if (newData) {
+        const uniqueNew = Array.from(new Map(newData.map(item => [item.nombre, item])).values());
+        setCategories(uniqueNew);
+      }
+    }
   };
 
   const fetchMyCourses = async () => {
@@ -83,7 +98,7 @@ const ManageCourses = () => {
     <div className="catalog-page" style={{position: 'relative'}}>
       <div className="catalog-header glass animate-fade-in" style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
         <div className="catalog-title">
-          <BookOpen className="title-icon" size={28} />
+          <FolderGit2 className="title-icon" size={28} />
           <div>
             <h1>Gestión de Cursos</h1>
             <p>Administra, edita y publica contenido para tus estudiantes.</p>
@@ -98,38 +113,54 @@ const ManageCourses = () => {
         )}
       </div>
 
-      <div className="courses-grid">
-        {courses.length > 0 ? courses.map((curso, idx) => (
-          <div key={curso.id_curso} className="course-card glass animate-fade-in" style={{animationDelay: `${idx * 0.1}s`}}>
-            <div className="course-img-placeholder">
-              <BookOpen size={48} className="placeholder-icon"/>
-              <span className="category-badge">{curso.categorias?.nombre}</span>
-            </div>
-            <div className="course-card-content">
-              <h3>{curso.nombre}</h3>
-              <p className="course-desc">{curso.descripcion?.substring(0, 80)}...</p>
-              <div style={{fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '1rem', display:'flex', justifyContent:'space-between'}}>
-                <span>👤 Por: {curso.usuarios?.nombre || 'Desconocido'}</span>
-                <span style={{fontWeight:'bold', color:'var(--success)'}}>👨‍🎓 Inscritos: {curso.inscripciones?.length || 0}</span>
-              </div>
-              <div style={{display: 'flex', gap: '0.5rem', marginTop: 'auto'}}>
-                <button className="btn btn-primary" style={{flex: 1}} onClick={() => navigate(`/curso/${curso.id_curso}`)}>
-                  <Settings size={16} /> Administrar
-                </button>
-                <button className="btn btn-outline" title="Editar" onClick={() => handleEditClick(curso)}>
-                  <Edit size={16} />
-                </button>
-                <button className="btn btn-outline" title="Eliminar" style={{borderColor: 'var(--danger)', color: 'var(--danger)'}} onClick={() => handleDelete(curso.id_curso)}>
-                  <Trash2 size={16} />
-                </button>
-              </div>
-            </div>
-          </div>
-        )) : (
-          <div className="no-results glass" style={{marginTop: '2rem'}}>
-            No hay cursos registrados.
-          </div>
-        )}
+      <div className="formal-table-container animate-fade-in">
+        <table className="formal-table">
+          <thead>
+            <tr>
+              <th>ID Curso</th>
+              <th>Nombre del Curso</th>
+              <th>Categoría</th>
+              <th>Creador</th>
+              <th>Métricas</th>
+              <th style={{textAlign: 'right'}}>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {courses.length > 0 ? courses.map((curso, idx) => (
+              <tr key={curso.id_curso}>
+                <td style={{color: 'var(--text-secondary)', fontSize: '0.85rem'}}>#{curso.id_curso.substring(0,8)}</td>
+                <td>
+                  <div style={{fontWeight: 700, color: 'var(--text-primary)'}}>{curso.nombre}</div>
+                  <div style={{fontSize: '0.8rem', color: 'var(--text-secondary)'}}>{curso.descripcion?.substring(0, 50)}...</div>
+                </td>
+                <td><span className="formal-badge">{curso.categorias?.nombre}</span></td>
+                <td>{curso.usuarios?.nombre || 'Desconocido'}</td>
+                <td>
+                  <div style={{display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem'}}>
+                    <span style={{color: 'var(--success)', fontWeight: 600}}>👨‍🎓 {curso.inscripciones?.length || 0} alumnos</span>
+                  </div>
+                </td>
+                <td>
+                  <div className="actions-cell">
+                    <button className="btn btn-outline" style={{padding: '0.4rem 0.8rem'}} title="Administrar Contenido" onClick={() => navigate(`/curso/${curso.id_curso}`)}>
+                      <Settings size={16} /> 
+                    </button>
+                    <button className="btn btn-outline" style={{padding: '0.4rem 0.8rem'}} title="Editar Curso" onClick={() => handleEditClick(curso)}>
+                      <Edit size={16} />
+                    </button>
+                    <button className="btn btn-outline" style={{padding: '0.4rem 0.8rem', borderColor: 'var(--danger)', color: 'var(--danger)'}} title="Eliminar Curso" onClick={() => handleDelete(curso.id_curso)}>
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            )) : (
+              <tr>
+                <td colSpan="6" style={{textAlign: 'center', padding: '3rem', color: 'var(--text-secondary)'}}>No hay cursos registrados actualmente.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       </div>
 
       {/* Modal Crear Curso */}

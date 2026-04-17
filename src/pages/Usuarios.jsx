@@ -12,9 +12,26 @@ const Usuarios = () => {
   }, []);
 
   const fetchUsers = async () => {
-    const { data } = await supabase.from('usuarios').select('*, roles(nombre)').order('nombre');
+    // Pedimos roles(*) para evitar el error PGRST204 de columna inexistente si no tienen 'descripcion'
+    const { data, error } = await supabase.from('usuarios').select('*, roles(*)').order('nombre');
+    if (error) console.error("Error fetching users:", error);
     if (data) setUsers(data);
     setLoading(false);
+  };
+
+  const getRoleName = (u) => {
+    let rn = 'Estudiante'; // Fallback
+    if (u && u.roles) {
+       rn = u.roles.nombre || u.roles.descripcion || u.id_rol;
+    } else if (u && u.id_rol) {
+       rn = typeof u.id_rol === 'string' ? u.id_rol : 'Estudiante';
+    }
+    
+    const label = (rn || '').toLowerCase();
+    if (label.includes('admin') || label.includes('d8a6')) return 'Administrador';
+    if (label.includes('docen') || label.includes('titular') || label.includes('7570')) return 'Docente';
+    // Si no es ni admin ni docente, se renderiza en la caja de Estudiantes
+    return 'Estudiante';
   };
 
   const handleToggleBlock = async (id, name, isActive) => {
@@ -38,11 +55,11 @@ const Usuarios = () => {
             <img src={`https://api.dicebear.com/7.x/initials/svg?seed=${user.nombre || 'U'}&backgroundColor=e0e7ff`} alt="Avatar" style={{width: 50, height: 50, borderRadius: 25}} />
             <div>
               <h3 style={{margin: 0, fontSize: '1.1rem'}}>{user.nombre || 'Sin Nombre'} {isActive ? '' : '(BLOQUEADO)'}</h3>
-              <p style={{margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)'}}>{user.correo}</p>
+              <p style={{margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)'}}>{user.email || user.correo}</p>
             </div>
         </div>
         <div style={{display: 'inline-block', backgroundColor: 'var(--primary-light)', color: 'var(--primary)', padding: '0.25rem 0.75rem', borderRadius: 99, fontSize: '0.8rem', fontWeight: 600, marginBottom: '1rem'}}>
-          Rol: {user.roles?.nombre || 'Usuario Registrado'}
+          Rol: {getRoleName(user)}
         </div>
         <div style={{display: 'flex', gap: '0.5rem'}}>
           <button className="btn btn-outline" style={{flex: 1, borderColor: 'var(--warning)', color: 'var(--warning)', padding: '0.5rem'}} onClick={() => handleWarnUser(user.id_usuario, user.nombre)}>
@@ -63,7 +80,7 @@ const Usuarios = () => {
           <Shield className="title-icon" size={28} />
           <div>
             <h1>Administración de Usuarios</h1>
-            <p>Monitorea y gestiona todos los perfiles registrados en el Sistema Escolar React.</p>
+            <p>Monitorea y gestiona todos los perfiles registrados en Instituto Dama.</p>
           </div>
         </div>
       </div>
@@ -74,21 +91,21 @@ const Usuarios = () => {
           <div style={{marginBottom: '3rem'}}>
             <h2 style={{borderBottom: '2px solid var(--border-color)', paddingBottom: '0.5rem'}}>Administradores</h2>
             <div className="courses-grid" style={{marginTop: '1rem'}}>
-              {users.filter(u => u.roles?.nombre === 'Administrador').map(renderUserCard)}
+              {users.filter(u => getRoleName(u) === 'Administrador').map(renderUserCard)}
             </div>
           </div>
           
           <div style={{marginBottom: '3rem'}}>
             <h2 style={{borderBottom: '2px solid var(--border-color)', paddingBottom: '0.5rem'}}>Docentes</h2>
             <div className="courses-grid" style={{marginTop: '1rem'}}>
-              {users.filter(u => u.roles?.nombre === 'Docente').map(renderUserCard)}
+              {users.filter(u => getRoleName(u) === 'Docente').map(renderUserCard)}
             </div>
           </div>
 
           <div style={{marginBottom: '3rem'}}>
             <h2 style={{borderBottom: '2px solid var(--border-color)', paddingBottom: '0.5rem'}}>Estudiantes</h2>
             <div className="courses-grid" style={{marginTop: '1rem'}}>
-              {users.filter(u => u.roles?.nombre === 'Estudiante').map(renderUserCard)}
+              {users.filter(u => getRoleName(u) === 'Estudiante').map(renderUserCard)}
             </div>
           </div>
         </>

@@ -22,15 +22,23 @@ const Forums = () => {
     if (role === 'Estudiante') {
       const { data: misCursos } = await supabase.from('inscripciones').select('id_curso').eq('id_usuario', profile.id_usuario);
       const enrolledCourseIds = misCursos?.map(c => c.id_curso) || [];
-      const filteredForums = forosData?.filter(f => f.id_curso === null || enrolledCourseIds.includes(f.id_curso)) || [];
-      setForums(filteredForums);
+      const filteredForums = forosData?.filter(f => enrolledCourseIds.includes(f.id_curso)) || [];
+      // Deduplicar foros por id_curso para limpiar daños si la BD tenía duplicados previos
+      const uniqueForums = Array.from(new Map(filteredForums.filter(f=>f.id_curso).map(f => [f.id_curso, f])).values());
+      const globalForums = filteredForums.filter(f => !f.id_curso);
+      setForums([...globalForums, ...uniqueForums]);
     } else if (role === 'Docente') {
       const { data: misCursosDoc } = await supabase.from('cursos').select('id_curso').eq('id_docente', profile.id_usuario);
       const docCourseIds = misCursosDoc?.map(c => c.id_curso) || [];
-      const filteredForums = forosData?.filter(f => f.id_curso !== null && docCourseIds.includes(f.id_curso)) || [];
-      setForums(filteredForums);
+      const filteredForums = forosData?.filter(f => docCourseIds.includes(f.id_curso)) || [];
+      // Deduplicar foros
+      const uniqueForums = Array.from(new Map(filteredForums.filter(f=>f.id_curso).map(f => [f.id_curso, f])).values());
+      const globalForums = filteredForums.filter(f => !f.id_curso);
+      setForums([...globalForums, ...uniqueForums]);
     } else {
-      setForums(forosData || []);
+      const uniqueForums = Array.from(new Map((forosData || []).filter(f=>f.id_curso).map(f => [f.id_curso, f])).values());
+      const globalForums = (forosData || []).filter(f => !f.id_curso);
+      setForums([...globalForums, ...uniqueForums]);
     }
     setLoading(false);
   };
@@ -122,19 +130,37 @@ const Forums = () => {
         </div>
       </div>
       
-      <div className="courses-grid" style={{marginTop: '1rem'}}>
-        {loading ? <p>Cargando foros...</p> : forums.length > 0 ? forums.map((f, i) => (
-          <div key={f.id_foro} className="course-card glass animate-fade-in" style={{padding: '1.5rem', animationDelay: `${i * 0.1}s`}}>
-             <div style={{display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem'}}>
-              {f.id_curso ? <MessageSquare size={24} color="var(--primary)" /> : <Users size={24} color="var(--primary)" />}
-              <h3 style={{margin: 0}}>{f.titulo}</h3>
-            </div>
-            <p style={{color: 'var(--text-secondary)', marginBottom: '1.5rem'}}>
-              {f.cursos ? `Foro propio del curso: ${f.cursos.nombre}` : 'Foro Abierto Estudiantil y Administrativo'}
-            </p>
-            <button className="btn btn-outline" style={{width: '100%'}} onClick={() => enterForum(f)}>Entrar a la Discusión</button>
-          </div>
-        )) : <p>No existen foros abiertos.</p>}
+      <div className="formal-table-container animate-fade-in" style={{marginTop: '1.5rem'}}>
+        <table className="formal-table">
+          <thead>
+            <tr>
+              <th style={{width: '50px'}}></th>
+              <th>Título del Foro</th>
+              <th>Contexto</th>
+              <th style={{textAlign: 'right'}}>Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan="4" style={{textAlign: 'center', padding: '2rem'}}>Cargando foros...</td></tr>
+            ) : forums.length > 0 ? forums.map((f, i) => (
+              <tr key={f.id_foro} style={{animationDelay: `${i * 0.05}s`}}>
+                <td style={{textAlign: 'center'}}>
+                  {f.id_curso ? <MessageSquare size={20} color="var(--primary)" /> : <Users size={20} color="var(--primary)" />}
+                </td>
+                <td style={{fontWeight: 700, color: 'var(--text-primary)'}}>{f.titulo}</td>
+                <td><span className="formal-badge">{f.cursos ? `Curso: ${f.cursos.nombre}` : 'Global Institucional'}</span></td>
+                <td>
+                  <div className="actions-cell">
+                    <button className="btn btn-outline" style={{padding: '0.5rem 1rem'}} onClick={() => enterForum(f)}>Entrar a la Discusión</button>
+                  </div>
+                </td>
+              </tr>
+            )) : (
+              <tr><td colSpan="4" style={{textAlign: 'center', padding: '3rem', color: 'var(--text-secondary)'}}>No existen foros abiertos actualmente.</td></tr>
+            )}
+          </tbody>
+        </table>
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import useAuthStore from '../store/useAuthStore';
-import { Search, Filter, BookOpen, Check } from 'lucide-react';
+import { Search, Filter, MonitorPlay, Check } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import './CourseCatalog.css';
 
@@ -63,7 +63,7 @@ const CourseCatalog = () => {
     <div className="catalog-page">
       <div className="catalog-header glass animate-fade-in">
         <div className="catalog-title">
-          <BookOpen className="title-icon" size={28} />
+          <MonitorPlay className="title-icon" size={28} />
           <div>
             <h1>Catálogo de Cursos</h1>
             <p>Explora e inscríbete a los nuevos cursos disponibles en la plataforma.</p>
@@ -94,43 +94,59 @@ const CourseCatalog = () => {
       </div>
 
       {loading ? <p>Cargando catálogo...</p> : (
-        <div className="courses-grid">
-          {filteredCourses.length > 0 ? filteredCourses.map((curso, idx) => {
-            const isInscribed = inscribedCourses.includes(curso.id_curso);
+        <div className="formal-table-container animate-fade-in">
+          <table className="formal-table">
+            <thead>
+              <tr>
+                <th>Banner</th>
+                <th>Nombre del Curso</th>
+                <th>Docente</th>
+                <th>Categoría</th>
+                <th style={{textAlign: 'right'}}>Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredCourses.length > 0 ? filteredCourses.map((curso, idx) => {
+                const isInscribed = inscribedCourses.includes(curso.id_curso);
 
-            return (
-              <div key={curso.id_curso} className="course-card glass animate-fade-in" style={{animationDelay: `${idx * 0.1}s`}}>
-                <div className="course-img-placeholder">
-                  {curso.imagen ? <img src={curso.imagen} alt={curso.nombre} /> : <BookOpen size={48} className="placeholder-icon"/>}
-                  <span className="category-badge">{curso.categorias?.nombre}</span>
-                </div>
-                <div className="course-card-content">
-                  <h3>{curso.nombre}</h3>
-                  <p className="course-docente">Por: {curso.usuarios?.nombre || 'Docente'}</p>
-                  <p className="course-desc">{curso.descripcion?.substring(0, 80)}...</p>
-                  
-                  <div className="course-actions">
-                    {isInscribed ? (
-                       <div style={{display:'flex', gap:'0.5rem', width: '100%'}}>
-                         <button className="btn" style={{flex: 1, background: 'var(--success)', color: 'white'}} onClick={() => navigate(`/curso/${curso.id_curso}`)}>
-                           <Check size={16} /> Ir al curso
-                         </button>
-                         <button className="btn btn-outline" style={{borderColor: 'var(--danger)', color: 'var(--danger)', padding: '0.4rem'}} onClick={() => handleUnenroll(curso.id_curso)} title="Darse de Baja">
-                           Salir
-                         </button>
-                       </div>
-                    ) : (
-                       <button className="btn btn-primary" style={{width: '100%'}} onClick={() => handleEnroll(curso.id_curso)}>
-                         Inscribirme
-                       </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          }) : (
-            <p className="no-results">No se encontraron cursos con estos filtros.</p>
-          )}
+                return (
+                  <tr key={curso.id_curso} style={{animationDelay: `${idx * 0.05}s`}}>
+                    <td style={{width: '100px'}}>
+                      <div style={{width: '80px', height: '50px', background: 'var(--bg-surface-hover)', borderRadius: 'var(--radius-sm)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
+                        {curso.imagen ? <img src={curso.imagen} alt={curso.nombre} style={{width: '100%', height: '100%', objectFit: 'cover'}} /> : <MonitorPlay size={24} color="var(--text-secondary)" opacity={0.5} />}
+                      </div>
+                    </td>
+                    <td>
+                      <div style={{fontWeight: 700, color: 'var(--text-primary)'}}>{curso.nombre}</div>
+                      <div style={{fontSize: '0.85rem', color: 'var(--text-secondary)'}}>{curso.descripcion?.substring(0, 60)}...</div>
+                    </td>
+                    <td><span style={{fontWeight: 600, color: 'var(--text-secondary)'}}>{curso.usuarios?.nombre || 'Docente'}</span></td>
+                    <td><span className="formal-badge">{curso.categorias?.nombre}</span></td>
+                    <td>
+                      <div className="actions-cell">
+                        {isInscribed ? (
+                           <>
+                             <button className="btn" style={{background: 'var(--success)', color: 'white', padding: '0.5rem 1rem'}} onClick={() => navigate(`/curso/${curso.id_curso}`)}>
+                               <Check size={16} /> Entrar al curso
+                             </button>
+                             <button className="btn btn-outline" style={{borderColor: 'var(--danger)', color: 'var(--danger)', padding: '0.5rem 1rem'}} onClick={() => handleUnenroll(curso.id_curso)} title="Darse de Baja">
+                               Salir
+                             </button>
+                           </>
+                        ) : (
+                           <button className="btn btn-primary" style={{padding: '0.5rem 1.5rem'}} onClick={() => handleEnroll(curso.id_curso)}>
+                             Inscribirme
+                           </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              }) : (
+                <tr><td colSpan="5" style={{textAlign: 'center', padding: '3rem', color: 'var(--text-secondary)'}}>No se encontraron cursos con estos filtros.</td></tr>
+              )}
+            </tbody>
+          </table>
         </div>
       )}
     </div>
